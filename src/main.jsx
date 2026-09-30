@@ -11,8 +11,7 @@ const queryClient = new QueryClient({
     queries: {
       gcTime: 30 * 60 * 1000,
       refetchOnWindowFocus: false,
-      retry: 4,
-      retryDelay: (n) => Math.min(1000 * 2 ** n, 8000),
+      retry: 3,
     },
   },
 });

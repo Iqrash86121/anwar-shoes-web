@@ -22,6 +22,6 @@ export const useProducts = () =>
   useQuery({
     queryKey: ["products"],
     queryFn: fetchProducts,
-    staleTime: (q) => (q.state.data?.length ? 60 * 1000 : 0),
-    refetchOnMount: true,
+    staleTime: 30 * 1000,
+    refetchOnMount: "always",
   });
