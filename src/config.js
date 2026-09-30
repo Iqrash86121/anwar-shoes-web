@@ -1,0 +1,10 @@
+// Sab kuch yahan se change hota hai. Logo colors milne par index.css ke :root variables badal dein.
+export const STORE = {
+  name: "Anwar Shoes House",
+  tagline: "Step into style",
+  about: "Anwar Shoes House brings quality footwear for men, women and kids. Browse the collection, pick your size and order in minutes on WhatsApp.",
+  logo: "/logo.png", // apna logo public/logo.png me rakhein
+  whatsapp: import.meta.env.VITE_WHATSAPP_NUMBER || "923001234567",
+  currency: "Rs.",
+};
+export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
