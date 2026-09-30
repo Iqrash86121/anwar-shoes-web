@@ -24,7 +24,8 @@ class ErrorBoundary extends React.Component {
     return (
       <div style={{ padding: 24, fontFamily: "sans-serif" }}>
         <h2>Something went wrong</h2>
-        <p style={{ color: "#b00", wordBreak: "break-word" }}>{String(this.state.error?.message || this.state.error)}</p>
+        <p style={{ color: "#b00" }}>{String(this.state.error?.message)}</p>
+        <pre style={{ whiteSpace: "pre-wrap", fontSize: 12 }}>{String(this.state.error?.stack).slice(0, 1200)}</pre>
         <button onClick={() => location.reload()}>Reload page</button>
       </div>
     );
