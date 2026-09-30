@@ -8,7 +8,9 @@ import { Contact, Home, ProductPage, Shop } from "./pages";
 export default function App() {
   const { count, setOpen } = useCart();
   const { pathname } = useLocation();
-  useEffect(() => window.scrollTo(0, 0), [pathname]);
+useEffect(() => {
+  window.scrollTo(0, 0);
+}, [pathname]);
   return (
     <>
       <div className="announce">Order in minutes on WhatsApp &nbsp;|&nbsp; {STORE.tagline}</div>
