@@ -7,11 +7,35 @@ import { CartProvider } from "./cart";
 import "./index.css";
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 5 * 60 * 1000, gcTime: 30 * 60 * 1000, refetchOnWindowFocus: false, retry: 1 } },
+  defaultOptions: {
+    queries: {
+      gcTime: 30 * 60 * 1000,
+      refetchOnWindowFocus: false,
+      retry: 4,
+      retryDelay: (n) => Math.min(1000 * 2 ** n, 8000),
+    },
+  },
 });
 
+class ErrorBoundary extends React.Component {
+  state = { error: null };
+  static getDerivedStateFromError(error) { return { error }; }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div style={{ padding: 24, fontFamily: "sans-serif" }}>
+        <h2>Something went wrong</h2>
+        <p style={{ color: "#b00", wordBreak: "break-word" }}>{String(this.state.error?.message || this.state.error)}</p>
+        <button onClick={() => location.reload()}>Reload page</button>
+      </div>
+    );
+  }
+}
+
 createRoot(document.getElementById("root")).render(
-  <QueryClientProvider client={queryClient}>
-    <BrowserRouter><CartProvider><App /></CartProvider></BrowserRouter>
-  </QueryClientProvider>
+  <ErrorBoundary>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter><CartProvider><App /></CartProvider></BrowserRouter>
+    </QueryClientProvider>
+  </ErrorBoundary>
 );
