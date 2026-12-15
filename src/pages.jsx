@@ -1,16 +1,14 @@
 import { useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { useProducts, optimizeImg, money } from "./api";
-import { STORE } from "./config";
+import { useProducts, optimizeImg, money, photos, colorPhoto, sizeQty } from "./api";
+import { STORE, GENDERS, genderLabel } from "./config";
 import { useCart } from "./cart";
 import { Grid, ProductCard } from "./components";
-
-const GENDERS = ["Men", "Women", "Kids", "Unisex"];
 
 export function Home() {
   const { data = [], isLoading } = useProducts();
   const latest = data.slice(0, 8);
-  const hero = data.find((p) => p.images?.[0]);
+  const hero = data.find((p) => photos(p)[0]);
   return (
     <>
       <section className="hero">
@@ -22,17 +20,17 @@ export function Home() {
             <p>Quality footwear for men, women and kids. Choose your pair and order in minutes on WhatsApp.</p>
             <div className="row"><Link to="/shop" className="btn gold">Shop the collection</Link><Link to="/contact" className="btn ghost">Contact us</Link></div>
           </div>
-          {hero && <div className="hero-media"><img className="hero-img" src={optimizeImg(hero.images[0], 700)} alt={hero.name} /><Link to={`/product/${hero._id}`} className="hero-tag"><small>New arrival</small><b>{hero.name}</b><span>{money(hero.sellingPrice)}</span></Link></div>}
+          {hero && <div className="hero-media"><img className="hero-img" src={optimizeImg(photos(hero)[0], 700)} alt={hero.name} /><Link to={`/product/${hero._id}`} className="hero-tag"><small>New arrival</small><b>{hero.name}</b><span>{money(hero.sellingPrice)}</span></Link></div>}
         </div>
       </section>
       <section className="wrap sec">
         <h2 className="h2">Shop by category</h2><p className="sub">Find the right fit for everyone.</p>
         <div className="tiles">
           {GENDERS.map((g) => {
-            const im = data.find((p) => p.gender === g && p.images?.[0])?.images[0];
+            const im = photos(data.find((p) => p.gender === g && photos(p)[0]) || {})[0];
             return (
               <Link key={g} to={`/shop?gender=${g}`} className="tile" style={im ? { "--img": `url(${optimizeImg(im, 500)})` } : undefined}>
-                <span className="tile-n">{data.filter((p) => p.gender === g).length} styles</span><b>{g}</b><i>Explore &rsaquo;</i>
+                <span className="tile-n">{data.filter((p) => p.gender === g).length} styles</span><b>{genderLabel(g)}</b><i>Explore &rsaquo;</i>
               </Link>
             );
           })}
@@ -45,7 +43,7 @@ export function Home() {
       <section className="band">
         <div className="wrap perks">
           <div><b>Order on WhatsApp</b><p>Add to cart and send your order in one tap.</p></div>
-          <div><b>For the whole family</b><p>Men, women and kids collections in many sizes.</p></div>
+          <div><b>For the whole family</b><p>Men, women, juniors, kids and new born collections in many sizes.</p></div>
           <div><b>Live stock</b><p>Only items that are in stock are shown.</p></div>
         </div>
       </section>
@@ -77,7 +75,7 @@ export function Shop() {
     <div className="wrap sec">
       <h1 className="h1">Shop</h1>
       <div className="bar">
-        <div className="chips">{["All", ...GENDERS].map((g) => <button key={g} className={`chip ${g === gender ? "on" : ""}`} onClick={() => set("gender", g)}>{g}</button>)}</div>
+        <div className="chips">{["All", ...GENDERS].map((g) => <button key={g} className={`chip ${g === gender ? "on" : ""}`} onClick={() => set("gender", g)}>{genderLabel(g)}</button>)}</div>
         <div className="bar-r">
           <input className="field" type="search" placeholder="Search shoes" defaultValue={sp.get("q") || ""} onChange={(e) => set("q", e.target.value)} />
           <select className="field" value={sort} onChange={(e) => set("sort", e.target.value)}>
@@ -99,13 +97,37 @@ export function ProductPage() {
   const { data = [], isLoading } = useProducts();
   const { dispatch, setOpen } = useCart();
   const p = data.find((x) => x._id === id);
-  const [img, setImg] = useState(0), [size, setSize] = useState(""), [color, setColor] = useState(""), [qty, setQty] = useState(1);
+  const [img, setImg] = useState(null), [size, setSize] = useState(""), [color, setColor] = useState(""), [qty, setQty] = useState(1);
   if (isLoading) return <div className="wrap sec"><div className="skel" style={{ height: 420 }} /></div>;
   if (!p) return <div className="wrap sec empty">Product not found. <Link to="/shop" className="link">Back to shop</Link></div>;
 
-  const s = size || p.sizes?.[0] || "", c = color || p.colors?.[0] || "";
+  const gallery = photos(p);
+
+  // With size-wise stock, sold-out sizes stay visible but cannot be picked.
+  const sizeList = p.sizeStock?.length
+    ? p.sizeStock.map((r) => ({ size: r.size, qty: r.quantity }))
+    : (p.sizes || []).map((x) => ({ size: x, qty: null }));
+  const firstAvailable = sizeList.find((x) => x.qty === null || x.qty > 0)?.size || "";
+  const s = size || firstAvailable;
+  const c = color || p.colors?.[0] || "";
+
+  // Quantity limit = stock of the chosen size (or total stock when sizes are not tracked)
+  const max = sizeQty(p, s) ?? p.stockQuantity;
+  const q = Math.max(1, Math.min(qty, max));
+
+  // The photo follows the chosen color; clicking a thumbnail overrides it.
+  const shown = img !== null ? gallery[img] : colorPhoto(p, c) || gallery[0];
+
+  const selectColor = (name) => { setColor(name); setImg(null); };
+  const pickThumb = (u, i) => {
+    setImg(i);
+    const match = (p.colorImages || []).find((ci) => ci.image === u);
+    if (match) setColor(match.color);
+  };
+  const pickSize = (x) => { setSize(x); setQty(1); };
+
   const add = (open) => {
-    dispatch({ type: "add", item: { id: p._id, name: p.name, price: p.sellingPrice, size: s, color: c, qty, max: p.stockQuantity, img: p.images?.[0] || "" } });
+    dispatch({ type: "add", item: { id: p._id, name: p.name, price: p.sellingPrice, size: s, color: c, qty: q, max, img: colorPhoto(p, c) || gallery[0] || "" } });
     if (open) setOpen(true);
   };
   const related = data.filter((x) => x.category === p.category && x._id !== p._id).slice(0, 4);
@@ -115,19 +137,48 @@ export function ProductPage() {
       <p className="crumb"><Link to="/">Home</Link> / <Link to="/shop">Shop</Link> / {p.name}</p>
       <div className="detail">
         <div>
-          <div className="main-img">{p.images?.[img] ? <img src={optimizeImg(p.images[img], 800)} alt={p.name} /> : <span className="noimg">No photo</span>}</div>
-          {p.images?.length > 1 && <div className="thumbs">{p.images.map((u, i) => <button key={u} className={i === img ? "on" : ""} onClick={() => setImg(i)}><img src={optimizeImg(u, 120)} alt="" loading="lazy" /></button>)}</div>}
+          <div className="main-img">{shown ? <img src={optimizeImg(shown, 800)} alt={p.name} /> : <span className="noimg">No photo</span>}</div>
+          {gallery.length > 1 && <div className="thumbs">{gallery.map((u, i) => <button key={u} className={u === shown ? "on" : ""} onClick={() => pickThumb(u, i)}><img src={optimizeImg(u, 120)} alt="" loading="lazy" /></button>)}</div>}
         </div>
         <div className="info">
-          <p className="cat">{p.gender} &middot; {p.category}</p>
+          <p className="cat">{genderLabel(p.gender)} &middot; {p.category}</p>
           <h1 className="h1">{p.name}</h1>
           <p className="price big">{money(p.sellingPrice)}</p>
           {p.description && <p className="desc">{p.description}</p>}
-          {p.sizes?.length > 0 && <><h4>Size</h4><div className="chips">{p.sizes.map((x) => <button key={x} className={`chip ${x === s ? "on" : ""}`} onClick={() => setSize(x)}>{x}</button>)}</div></>}
-          {p.colors?.length > 0 && <><h4>Color</h4><div className="chips">{p.colors.map((x) => <button key={x} className={`chip ${x === c ? "on" : ""}`} onClick={() => setColor(x)}>{x}</button>)}</div></>}
+          {p.colors?.length > 0 && (
+            <>
+              <h4>Color{c ? `: ${c}` : ""}</h4>
+              <div className="chips">
+                {p.colors.map((x) => {
+                  const ph = colorPhoto(p, x);
+                  return (
+                    <button key={x} className={`chip ${x === c ? "on" : ""} ${ph ? "has-img" : ""}`} onClick={() => selectColor(x)}>
+                      {ph && <img className="chip-img" src={optimizeImg(ph, 60)} alt="" />}{x}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+          {sizeList.length > 0 && (
+            <>
+              <h4>Size</h4>
+              <div className="chips">
+                {sizeList.map((x) => {
+                  const out = x.qty !== null && x.qty <= 0;
+                  return (
+                    <button key={x.size} disabled={out} className={`chip ${x.size === s ? "on" : ""} ${out ? "out" : ""}`} onClick={() => pickSize(x.size)}>
+                      {x.size}{x.qty !== null && x.qty > 0 && x.qty <= 3 && <small> &middot; {x.qty} left</small>}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
           <h4>Quantity</h4>
-          <div className="qty lg"><button onClick={() => setQty(Math.max(1, qty - 1))}>&minus;</button><span>{qty}</span><button onClick={() => setQty(Math.min(p.stockQuantity, qty + 1))}>+</button></div>
-          <div className="row"><button className="btn gold" onClick={() => add(true)}>Buy now</button><button className="btn ghost dark" onClick={() => add(false)}>Add to cart</button></div>
+          <div className="qty lg"><button onClick={() => setQty(Math.max(1, q - 1))}>&minus;</button><span>{q}</span><button onClick={() => setQty(Math.min(max, q + 1))}>+</button></div>
+          {max > 0 && max <= 5 && <p className="stock-hint">Only {max} left{sizeQty(p, s) !== null ? " in this size" : ""}</p>}
+          <div className="row"><button className="btn gold" disabled={max < 1} onClick={() => add(true)}>Buy now</button><button className="btn ghost dark" disabled={max < 1} onClick={() => add(false)}>Add to cart</button></div>
         </div>
       </div>
       {related.length > 0 && <><h2 className="h2" style={{ marginTop: 48 }}>You may also like</h2><div className="grid">{related.map((x) => <ProductCard key={x._id} p={x} />)}</div></>}

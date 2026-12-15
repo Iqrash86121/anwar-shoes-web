@@ -35,7 +35,7 @@ useEffect(() => {
       <footer className="foot">
         <div className="wrap foot-in">
           <div className="foot-brand"><img src={STORE.logo} alt="" /><div><b>{STORE.name}</b><p>{STORE.about}</p></div></div>
-          <div className="foot-links"><h4>Shop</h4><Link to="/shop?gender=Men">Men</Link><Link to="/shop?gender=Women">Women</Link><Link to="/shop?gender=Kids">Kids</Link></div>
+          <div className="foot-links"><h4>Shop</h4><Link to="/shop?gender=Men">Men</Link><Link to="/shop?gender=Women">Women</Link><Link to="/shop?gender=Juniors">Juniors</Link><Link to="/shop?gender=Kids">Kids</Link><Link to="/shop?gender=NewBorn">New Born</Link></div>
           <div className="foot-links"><h4>Help</h4><Link to="/contact">Contact us</Link><a href={`https://wa.me/${STORE.whatsapp}`} target="_blank" rel="noopener noreferrer">WhatsApp</a></div>
           <small>&copy; {new Date().getFullYear()} {STORE.name}. All rights reserved.</small>
         </div>

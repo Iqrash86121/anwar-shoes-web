@@ -16,6 +16,22 @@ export function optimizeImg(url, w = 500) {
 
 export const money = (n) => `Rs. ${Number(n || 0).toLocaleString("en-PK")}`;
 
+// All photos of a product: color photos first, then any other photos.
+export const photos = (p) => {
+  const byColor = (p?.colorImages || []).map((c) => c.image);
+  return [...byColor, ...(p?.images || []).filter((u) => !byColor.includes(u))];
+};
+
+// The photo that belongs to one color ("" when that color has no photo).
+export const colorPhoto = (p, color) =>
+  (p?.colorImages || []).find((c) => String(c.color).toLowerCase() === String(color).toLowerCase())?.image || "";
+
+// Pairs in stock for one size (null when the product does not track stock per size).
+export const sizeQty = (p, size) => {
+  const row = (p?.sizeStock || []).find((r) => r.size === size);
+  return row ? row.quantity : null;
+};
+
 import { useQuery } from "@tanstack/react-query";
 
 export const useProducts = () =>

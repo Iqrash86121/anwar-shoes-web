@@ -1,18 +1,18 @@
 import { memo, useState } from "react";
 import { Link } from "react-router-dom";
-import { optimizeImg, money } from "./api";
-import { STORE } from "./config";
+import { optimizeImg, money, photos } from "./api";
+import { STORE, genderLabel } from "./config";
 import { useCart } from "./cart";
 
 export const ProductCard = memo(function ProductCard({ p }) {
   return (
     <Link to={`/product/${p._id}`} className="card">
       <div className="card-img">
-        {p.images?.[0] ? <img src={optimizeImg(p.images[0])} alt={p.name} loading="lazy" decoding="async" /> : <span className="noimg">No photo</span>}
+        {photos(p)[0] ? <img src={optimizeImg(photos(p)[0])} alt={p.name} loading="lazy" decoding="async" /> : <span className="noimg">No photo</span>}
         {p.stockQuantity <= 3 && <span className="badge">Only {p.stockQuantity} left</span>}
       </div>
       <div className="card-body">
-        <p className="cat">{p.gender} &middot; {p.category}</p>
+        <p className="cat">{genderLabel(p.gender)} &middot; {p.category}</p>
         <h3>{p.name}</h3>
         <p className="price">{money(p.sellingPrice)}</p>
       </div>

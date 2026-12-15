@@ -8,3 +8,8 @@ export const STORE = {
   currency: "Rs.",
 };
 export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
+// Same target groups as the shop app
+export const GENDERS = ["Men", "Women", "Juniors", "Kids", "NewBorn"];
+const GENDER_LABELS = { NewBorn: "New Born" };
+export const genderLabel = (g) => GENDER_LABELS[g] || g;
