@@ -13,7 +13,7 @@ useEffect(() => {
 }, [pathname]);
   return (
     <>
-      <div className="announce">Order in minutes on WhatsApp &nbsp;|&nbsp; {STORE.tagline}</div>
+      <div className="announce">Order in minutes on our WhatsApp &nbsp;|&nbsp; {STORE.tagline}</div>
       <header className="top">
         <div className="wrap top-in">
           <Link className="brand" to="/"><img src={STORE.logo} alt="" /><span>{STORE.name}</span></Link>
