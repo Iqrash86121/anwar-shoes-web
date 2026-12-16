@@ -103,26 +103,35 @@ export function ProductPage() {
 
   const gallery = photos(p);
 
-  // With size-wise stock, sold-out sizes stay visible but cannot be picked.
-  const sizeList = p.sizeStock?.length
-    ? p.sizeStock.map((r) => ({ size: r.size, qty: r.quantity }))
-    : (p.sizes || []).map((x) => ({ size: x, qty: null }));
-  const firstAvailable = sizeList.find((x) => x.qty === null || x.qty > 0)?.size || "";
-  const s = size || firstAvailable;
-  const c = color || p.colors?.[0] || "";
+  // Stock can be tracked per color and size (variants), per size only, or as one total.
+  const variants = p.variants || [];
+  const hasVariants = variants.length > 0;
+  const colorTotal = (name) => variants.filter((v) => v.color === name).reduce((n, v) => n + v.quantity, 0);
+  const colorOut = (name) => hasVariants && colorTotal(name) <= 0;
+  const c = color || (hasVariants ? p.colors?.find((x) => !colorOut(x)) : p.colors?.[0]) || p.colors?.[0] || "";
 
-  // Quantity limit = stock of the chosen size (or total stock when sizes are not tracked)
-  const max = sizeQty(p, s) ?? p.stockQuantity;
+  // Sold-out sizes stay visible but cannot be picked.
+  const sizeList = hasVariants
+    ? variants.filter((v) => v.color === c && v.size).map((v) => ({ size: v.size, qty: v.quantity }))
+    : p.sizeStock?.length
+      ? p.sizeStock.map((r) => ({ size: r.size, qty: r.quantity }))
+      : (p.sizes || []).map((x) => ({ size: x, qty: null }));
+  const firstAvailable = sizeList.find((x) => x.qty === null || x.qty > 0)?.size || "";
+  const s = size && sizeList.some((x) => x.size === size) ? size : firstAvailable;
+
+  // Quantity limit = stock of the chosen color + size (or size, or total stock)
+  const variantQty = hasVariants ? variants.find((v) => v.color === c && (v.size || "") === (s || ""))?.quantity : undefined;
+  const max = hasVariants ? variantQty ?? 0 : sizeQty(p, s) ?? p.stockQuantity;
   const q = Math.max(1, Math.min(qty, max));
 
   // The photo follows the chosen color; clicking a thumbnail overrides it.
   const shown = img !== null ? gallery[img] : colorPhoto(p, c) || gallery[0];
 
-  const selectColor = (name) => { setColor(name); setImg(null); };
+  const selectColor = (name) => { setColor(name); setImg(null); setSize(""); setQty(1); };
   const pickThumb = (u, i) => {
     setImg(i);
     const match = (p.colorImages || []).find((ci) => ci.image === u);
-    if (match) setColor(match.color);
+    if (match) { setColor(match.color); setSize(""); setQty(1); }
   };
   const pickSize = (x) => { setSize(x); setQty(1); };
 
@@ -152,7 +161,7 @@ export function ProductPage() {
                 {p.colors.map((x) => {
                   const ph = colorPhoto(p, x);
                   return (
-                    <button key={x} className={`chip ${x === c ? "on" : ""} ${ph ? "has-img" : ""}`} onClick={() => selectColor(x)}>
+                    <button key={x} disabled={colorOut(x)} className={`chip ${x === c ? "on" : ""} ${ph ? "has-img" : ""} ${colorOut(x) ? "out" : ""}`} onClick={() => selectColor(x)}>
                       {ph && <img className="chip-img" src={optimizeImg(ph, 60)} alt="" />}{x}
                     </button>
                   );
@@ -177,7 +186,7 @@ export function ProductPage() {
           )}
           <h4>Quantity</h4>
           <div className="qty lg"><button onClick={() => setQty(Math.max(1, q - 1))}>&minus;</button><span>{q}</span><button onClick={() => setQty(Math.min(max, q + 1))}>+</button></div>
-          {max > 0 && max <= 5 && <p className="stock-hint">Only {max} left{sizeQty(p, s) !== null ? " in this size" : ""}</p>}
+          {max > 0 && max <= 5 && <p className="stock-hint">Only {max} left{s ? " in this size" : ""}</p>}
           <div className="row"><button className="btn gold" disabled={max < 1} onClick={() => add(true)}>Buy now</button><button className="btn ghost dark" disabled={max < 1} onClick={() => add(false)}>Add to cart</button></div>
         </div>
       </div>
