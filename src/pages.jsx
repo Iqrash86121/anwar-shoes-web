@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useProducts, optimizeImg, money, photos, colorPhoto, sizeQty } from "./api";
 import { STORE, GENDERS, genderLabel } from "./config";
@@ -92,12 +92,39 @@ export function Shop() {
   );
 }
 
+// Full-screen photo viewer: click the photo to open, arrows / swipe-less buttons to move, Esc or click outside to close.
+function Lightbox({ images, start, onClose, alt }) {
+  const [i, setI] = useState(start);
+  const many = images.length > 1;
+  const go = (d) => setI((x) => (x + d + images.length) % images.length);
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+      else if (many && e.key === "ArrowRight") go(1);
+      else if (many && e.key === "ArrowLeft") go(-1);
+    };
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
+  }, []);
+  return (
+    <div className="lightbox" onClick={onClose} role="dialog" aria-modal="true">
+      <button className="lb-close" onClick={onClose} aria-label="Close">&times;</button>
+      {many && <button className="lb-nav prev" onClick={(e) => { e.stopPropagation(); go(-1); }} aria-label="Previous">&#8249;</button>}
+      <img src={optimizeImg(images[i], 1600)} alt={alt} onClick={(e) => e.stopPropagation()} />
+      {many && <button className="lb-nav next" onClick={(e) => { e.stopPropagation(); go(1); }} aria-label="Next">&#8250;</button>}
+      {many && <span className="lb-count">{i + 1} / {images.length}</span>}
+    </div>
+  );
+}
+
 export function ProductPage() {
   const { id } = useParams();
   const { data = [], isLoading } = useProducts();
   const { dispatch, setOpen } = useCart();
   const p = data.find((x) => x._id === id);
-  const [img, setImg] = useState(null), [size, setSize] = useState(""), [color, setColor] = useState(""), [qty, setQty] = useState(1);
+  const [zoom, setZoom] = useState(false), [img, setImg] = useState(null), [size, setSize] = useState(""), [color, setColor] = useState(""), [qty, setQty] = useState(1);
   if (isLoading) return <div className="wrap sec"><div className="skel" style={{ height: 420 }} /></div>;
   if (!p) return <div className="wrap sec empty">Product not found. <Link to="/shop" className="link">Back to shop</Link></div>;
 
@@ -146,7 +173,7 @@ export function ProductPage() {
       <p className="crumb"><Link to="/">Home</Link> / <Link to="/shop">Shop</Link> / {p.name}</p>
       <div className="detail">
         <div>
-          <div className="main-img">{shown ? <img src={optimizeImg(shown, 800)} alt={p.name} /> : <span className="noimg">No photo</span>}</div>
+          <div className={`main-img ${shown ? "zoomable" : ""}`} onClick={() => shown && setZoom(true)}>{shown ? <img src={optimizeImg(shown, 800)} alt={p.name} /> : <span className="noimg">No photo</span>}{shown && <span className="zoom-hint">Tap to enlarge</span>}</div>
           {gallery.length > 1 && <div className="thumbs">{gallery.map((u, i) => <button key={u} className={u === shown ? "on" : ""} onClick={() => pickThumb(u, i)}><img src={optimizeImg(u, 120)} alt="" loading="lazy" /></button>)}</div>}
         </div>
         <div className="info">
@@ -190,6 +217,7 @@ export function ProductPage() {
           <div className="row"><button className="btn gold" disabled={max < 1} onClick={() => add(true)}>Buy now</button><button className="btn ghost dark" disabled={max < 1} onClick={() => add(false)}>Add to cart</button></div>
         </div>
       </div>
+      {zoom && shown && <Lightbox images={gallery} start={Math.max(0, gallery.indexOf(shown))} alt={p.name} onClose={() => setZoom(false)} />}
       {related.length > 0 && <><h2 className="h2" style={{ marginTop: 48 }}>You may also like</h2><div className="grid">{related.map((x) => <ProductCard key={x._id} p={x} />)}</div></>}
     </div>
   );
