@@ -1,7 +1,7 @@
 # Anwar Shoes Website
 1. `npm install`
 2. `.env.example` ko `.env` me copy karein aur URL + WhatsApp number likhein
-3. Logo already public/logo.png me hai
+3. Logo: `public/logo-mark.png` (header), `public/logo-full.png` (footer), `public/logo.png` (link share karne par). Naam aur text `src/config.js` me, rang `src/index.css` ke `:root` me
 4. `npm run dev`  |  deploy ke liye `npm run build`
 
 ## Backend me 1 zaroori fix (productRoutes.js, /public route)

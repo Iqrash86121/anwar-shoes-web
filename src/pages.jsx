@@ -1,103 +1,191 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { useProducts, optimizeImg, money, photos, colorPhoto, sizeQty } from "./api";
+import { useProducts, optimizeImg, money, photos, colorPhoto, sizeQty, sizesInStock, allSizes, waLink } from "./api";
 import { STORE, GENDERS, genderLabel } from "./config";
 import { useCart } from "./cart";
-import { Grid, ProductCard } from "./components";
+import { Grid, Icon, LoadError, ProductCard, SlowNote, productMeta } from "./components";
 
-export function Home() {
-  const { data = [], isLoading } = useProducts();
-  const latest = data.slice(0, 8);
-  const hero = data.find((p) => photos(p)[0]);
+const useTitle = (t) => useEffect(() => { document.title = t ? `${t} | ${STORE.name}` : `${STORE.name} | Men, Women & Kids Footwear`; }, [t]);
+
+/* ---------- Home ---------- */
+
+function Hero({ data }) {
+  const picks = useMemo(() => data.filter((p) => photos(p)[0]).slice(0, 4), [data]);
+  const [at, setAt] = useState(0);
+  const p = picks[at] || picks[0];
   return (
-    <>
-      <section className="hero">
-        <div className="hero-arc" aria-hidden="true" />
-        <div className="wrap hero-in">
-          <div>
-            <span className="pill">Anwar Shoes House</span>
-            <h1>{STORE.tagline}.</h1>
-            <p>Quality footwear for men, women and kids. Choose your pair and order in minutes on WhatsApp.</p>
-            <div className="row"><Link to="/shop" className="btn gold">Shop the collection</Link><Link to="/contact" className="btn ghost">Contact us</Link></div>
+    <section className="hero">
+      <div className="hero-text">
+        <h1>{STORE.tagline}</h1>
+        <p>Shoes for men, women and kids. Pick your pair, choose your size and order on WhatsApp.</p>
+        <Link to="/shop" className="btn">See all shoes</Link>
+        {picks.length > 1 && (
+          <div className="picks" role="group" aria-label="Newest pairs">
+            {picks.map((x, i) => (
+              <button key={x._id} aria-pressed={x === p} aria-label={x.name} onClick={() => setAt(i)}><img src={optimizeImg(photos(x)[0], 180)} alt="" /></button>
+            ))}
           </div>
-          {hero && <div className="hero-media"><img className="hero-img" src={optimizeImg(photos(hero)[0], 700)} alt={hero.name} /><Link to={`/product/${hero._id}`} className="hero-tag"><small>New arrival</small><b>{hero.name}</b><span>{money(hero.sellingPrice)}</span></Link></div>}
+        )}
+      </div>
+      <div className="hero-media">
+        {p ? (
+          <>
+            <img key={p._id} src={optimizeImg(photos(p)[0], 1200)} alt={p.name} fetchpriority="high" />
+            <Link to={`/product/${p._id}`} className="hero-tag"><b>{p.name}</b><span>{money(p.sellingPrice)}</span></Link>
+          </>
+        ) : <img className="hero-mark" src={STORE.mark} alt="" />}
+      </div>
+    </section>
+  );
+}
+
+// Shoppers know their size before they know the style, so size comes first.
+function SizeFinder({ data }) {
+  const groups = GENDERS.filter((g) => data.some((p) => p.gender === g && sizesInStock(p).length));
+  const [pick, setPick] = useState("");
+  const g = groups.includes(pick) ? pick : groups[0];
+  if (!g) return null;
+  const list = data.filter((p) => p.gender === g);
+  return (
+    <section className="sizes">
+      <div className="wrap">
+        <div className="sizes-head">
+          <h2>What is your size?</h2>
+          <div className="tabs" role="group" aria-label="Who is it for">
+            {groups.map((x) => <button key={x} aria-pressed={x === g} onClick={() => setPick(x)}>{genderLabel(x)}</button>)}
+          </div>
         </div>
-      </section>
-      <section className="wrap sec">
-        <h2 className="h2">Shop by category</h2><p className="sub">Find the right fit for everyone.</p>
-        <div className="tiles">
-          {GENDERS.map((g) => {
-            const im = photos(data.find((p) => p.gender === g && photos(p)[0]) || {})[0];
-            return (
-              <Link key={g} to={`/shop?gender=${g}`} className="tile" style={im ? { "--img": `url(${optimizeImg(im, 500)})` } : undefined}>
-                <span className="tile-n">{data.filter((p) => p.gender === g).length} styles</span><b>{genderLabel(g)}</b><i>Explore &rsaquo;</i>
-              </Link>
-            );
+        <div className="ruler">
+          {allSizes(list).map((s) => {
+            const n = list.filter((p) => sizesInStock(p).includes(s)).length;
+            return <Link key={s} to={`/shop?gender=${g}&size=${encodeURIComponent(s)}`}><b>{s}</b><span>{n} {n === 1 ? "style" : "styles"}</span></Link>;
           })}
         </div>
-      </section>
+      </div>
+    </section>
+  );
+}
+
+export function Home() {
+  const { data = [], isLoading, isError, refetch } = useProducts();
+  useTitle("");
+  const failed = isError && !data.length;
+  const groups = GENDERS.map((g) => ({ g, items: data.filter((p) => p.gender === g) })).filter((x) => x.items.length);
+  return (
+    <>
+      <Hero data={data} />
+      <SizeFinder data={data} />
       <section className="wrap sec">
-        <div className="sec-head"><h2 className="h2">New arrivals</h2><Link to="/shop" className="link">View all</Link></div>
-        <Grid loading={isLoading} list={latest} />
+        <div className="sec-head"><h2>New arrivals</h2><Link to="/shop" className="link">See all shoes</Link></div>
+        <SlowNote loading={isLoading} />
+        {failed ? <LoadError retry={refetch} /> : <Grid loading={isLoading} list={data.slice(0, 8)} />}
       </section>
-      <section className="band">
-        <div className="wrap perks">
-          <div><b>Order on WhatsApp</b><p>Add to cart and send your order in one tap.</p></div>
-          <div><b>For the whole family</b><p>Men, women, juniors, kids and new born collections in many sizes.</p></div>
-          <div><b>Live stock</b><p>Only items that are in stock are shown.</p></div>
-        </div>
-      </section>
-      <section className="wrap sec">
-        <div className="cta">
-          <div><h2>Found your pair?</h2><p>Add it to your cart and send the order on WhatsApp. We confirm it with you directly.</p></div>
-          <Link to="/shop" className="btn gold">Start shopping</Link>
+      {groups.length > 0 && (
+        <section className="wrap sec">
+          <h2>Shop for</h2>
+          <div className="tiles">
+            {groups.map(({ g, items }) => {
+              const im = photos(items.find((p) => photos(p)[0]))[0];
+              return (
+                <Link key={g} to={`/shop?gender=${g}`} className="tile">
+                  <div>{im && <img src={optimizeImg(im, 800)} alt="" loading="lazy" />}</div>
+                  <b>{genderLabel(g)}</b><span>{items.length} {items.length === 1 ? "style" : "styles"}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      <section className="how">
+        <div className="wrap">
+          <h2>How to order</h2>
+          <ol>
+            <li><b>Choose your pair</b><p>Pick a color and size. Only sizes in stock can be selected.</p></li>
+            <li><b>Send your cart</b><p>Add your name and address. The order opens in WhatsApp, ready to send.</p></li>
+            <li><b>We confirm it</b><p>We reply on WhatsApp and confirm the order with you directly.</p></li>
+          </ol>
         </div>
       </section>
     </>
   );
 }
 
+/* ---------- Shop ---------- */
+
+const FILTERS = ["gender", "category", "size", "q"];
+
 export function Shop() {
   const { data = [], isLoading, isError, refetch } = useProducts();
   const [sp, setSp] = useSearchParams();
-  const gender = sp.get("gender") || "All", category = sp.get("category") || "All", sort = sp.get("sort") || "new", q = (sp.get("q") || "").toLowerCase();
-  const set = (k, v) => { const n = new URLSearchParams(sp); v && v !== "All" ? n.set(k, v) : n.delete(k); if (k === "gender") n.delete("category"); setSp(n, { replace: true }); };
+  const gender = sp.get("gender") || "All", category = sp.get("category") || "All", size = sp.get("size") || "", sort = sp.get("sort") || "new", term = sp.get("q") || "";
+  const q = term.trim().toLowerCase();
+  const set = (k, v) => {
+    const n = new URLSearchParams(sp);
+    v && v !== "All" ? n.set(k, v) : n.delete(k);
+    if (k === "gender") { n.delete("category"); n.delete("size"); }
+    setSp(n, { replace: true });
+  };
+  const clear = () => { const n = new URLSearchParams(sp); FILTERS.forEach((k) => n.delete(k)); setSp(n, { replace: true }); };
 
-  const cats = useMemo(() => ["All", ...new Set(data.filter((p) => gender === "All" || p.gender === gender).map((p) => p.category).filter(Boolean))], [data, gender]);
+  const inGender = useMemo(() => data.filter((p) => gender === "All" || p.gender === gender), [data, gender]);
+  const cats = useMemo(() => [...new Set(inGender.map((p) => p.category).filter(Boolean))], [inGender]);
+  const sizes = useMemo(() => allSizes(inGender.filter((p) => category === "All" || p.category === category)), [inGender, category]);
   const list = useMemo(() => {
-    const l = data.filter((p) => (gender === "All" || p.gender === gender) && (category === "All" || p.category === category) && (!q || p.name.toLowerCase().includes(q)));
+    const l = inGender.filter((p) => (category === "All" || p.category === category) && (!size || sizesInStock(p).includes(size)) && (!q || `${p.name} ${p.category || ""}`.toLowerCase().includes(q)));
     if (sort === "low") l.sort((a, b) => a.sellingPrice - b.sellingPrice);
     if (sort === "high") l.sort((a, b) => b.sellingPrice - a.sellingPrice);
     return l;
-  }, [data, gender, category, sort, q]);
+  }, [inGender, category, size, sort, q]);
+
+  const title = gender === "All" ? "All shoes" : genderLabel(gender);
+  useTitle(title);
+  const filtered = FILTERS.some((k) => sp.get(k));
+  const failed = isError && !data.length;
 
   return (
-    <div className="wrap sec">
-      <h1 className="h1">Shop</h1>
-      <div className="bar">
-        <div className="chips">{["All", ...GENDERS].map((g) => <button key={g} className={`chip ${g === gender ? "on" : ""}`} onClick={() => set("gender", g)}>{genderLabel(g)}</button>)}</div>
-        <div className="bar-r">
-          <input className="field" type="search" placeholder="Search shoes" defaultValue={sp.get("q") || ""} onChange={(e) => set("q", e.target.value)} />
-          <select className="field" value={sort} onChange={(e) => set("sort", e.target.value)}>
-            <option value="new">Newest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option>
+    <div className="wrap sec shop">
+      <h1>{title}</h1>
+      <div className="filters">
+        <div className="chips" role="group" aria-label="Who is it for">
+          {["All", ...GENDERS].map((g) => <button key={g} className="chip" aria-pressed={g === gender} onClick={() => set("gender", g)}>{genderLabel(g)}</button>)}
+        </div>
+        <div className="selects">
+          <input className="field" type="search" aria-label="Search shoes" placeholder="Search by name" value={term} onChange={(e) => set("q", e.target.value)} />
+          {cats.length > 1 && <select className="field" aria-label="Type of shoe" value={category} onChange={(e) => set("category", e.target.value)}><option value="All">All types</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>}
+          <select className="field" aria-label="Sort" value={sort} onChange={(e) => set("sort", e.target.value === "new" ? "" : e.target.value)}>
+            <option value="new">Newest first</option><option value="low">Lowest price first</option><option value="high">Highest price first</option>
           </select>
         </div>
+        {sizes.length > 0 && (
+          <div className="size-row" role="group" aria-label="Size"><span>Size</span>
+            {sizes.map((s) => <button key={s} className="size" aria-pressed={s === size} onClick={() => set("size", s === size ? "" : s)}>{s}</button>)}
+          </div>
+        )}
       </div>
-      <div className="chips sub">{cats.map((c) => <button key={c} className={`chip ${c === category ? "on" : ""}`} onClick={() => set("category", c)}>{c}</button>)}</div>
-      {isError && <p className="empty">Could not load products. <button className="link" onClick={() => refetch()}>Try again</button></p>}
-      {!isLoading && !isError && !list.length && <p className="empty">No products match your filters.</p>}
-      <p className="count">{!isLoading && `${list.length} products`}</p>
-      <Grid loading={isLoading} list={list} />
+      {failed ? <LoadError retry={refetch} /> : (
+        <>
+          <SlowNote loading={isLoading} />
+          {!isLoading && <p className="count" role="status">{list.length} {list.length === 1 ? "style" : "styles"}{size && ` in size ${size}`}{filtered && <button className="link" onClick={clear}>Clear filters</button>}</p>}
+          {!isLoading && !list.length ? (
+            <div className="state"><h2>No shoes match these filters</h2><p>Try another size or type, or ask us on WhatsApp if we can find it.</p>
+              <div className="row"><button className="btn" onClick={clear}>Clear filters</button><a className="btn line-btn" target="_blank" rel="noopener noreferrer" href={waLink(`Hello, I am looking for ${gender === "All" ? "" : `${genderLabel(gender)} `}shoes${size ? ` in size ${size}` : ""}.`)}>Ask on WhatsApp</a></div></div>
+          ) : <Grid loading={isLoading} list={list} size={size} />}
+        </>
+      )}
     </div>
   );
 }
 
-// Full-screen photo viewer: click the photo to open, arrows / swipe-less buttons to move, Esc or click outside to close.
+/* ---------- Product ---------- */
+
+// Full-screen photo viewer: arrows, swipe or buttons to move, Esc or a click outside to close.
 function Lightbox({ images, start, onClose, alt }) {
   const [i, setI] = useState(start);
   const many = images.length > 1;
+  const x0 = useRef(null), closeRef = useRef(null);
   const go = (d) => setI((x) => (x + d + images.length) % images.length);
   useEffect(() => {
+    const back = document.activeElement;
     const onKey = (e) => {
       if (e.key === "Escape") onClose();
       else if (many && e.key === "ArrowRight") go(1);
@@ -106,36 +194,50 @@ function Lightbox({ images, start, onClose, alt }) {
     window.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
+    closeRef.current?.focus();
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = prev; back?.focus?.(); };
   }, []);
+  const end = (e) => {
+    const d = e.changedTouches[0].clientX - x0.current;
+    if (many && Math.abs(d) > 50) go(d < 0 ? 1 : -1);
+  };
   return (
-    <div className="lightbox" onClick={onClose} role="dialog" aria-modal="true">
-      <button className="lb-close" onClick={onClose} aria-label="Close">&times;</button>
-      {many && <button className="lb-nav prev" onClick={(e) => { e.stopPropagation(); go(-1); }} aria-label="Previous">&#8249;</button>}
+    <div className="lightbox" onClick={onClose} role="dialog" aria-modal="true" aria-label={`${alt} photos`} onTouchStart={(e) => { x0.current = e.touches[0].clientX; }} onTouchEnd={end}>
+      <button ref={closeRef} className="lb-close" onClick={onClose} aria-label="Close">&times;</button>
+      {many && <button className="lb-nav prev" onClick={(e) => { e.stopPropagation(); go(-1); }} aria-label="Previous photo">&#8249;</button>}
       <img src={optimizeImg(images[i], 1600)} alt={alt} onClick={(e) => e.stopPropagation()} />
-      {many && <button className="lb-nav next" onClick={(e) => { e.stopPropagation(); go(1); }} aria-label="Next">&#8250;</button>}
-      {many && <span className="lb-count">{i + 1} / {images.length}</span>}
+      {many && <button className="lb-nav next" onClick={(e) => { e.stopPropagation(); go(1); }} aria-label="Next photo">&#8250;</button>}
+      {many && <span className="lb-count">{i + 1} of {images.length}</span>}
     </div>
   );
 }
 
 export function ProductPage() {
   const { id } = useParams();
-  const { data = [], isLoading } = useProducts();
-  const { dispatch, setOpen } = useCart();
+  const { data = [], isLoading, isFetching, isError, refetch } = useProducts();
   const p = data.find((x) => x._id === id);
-  const [zoom, setZoom] = useState(false), [img, setImg] = useState(null), [size, setSize] = useState(""), [color, setColor] = useState(""), [qty, setQty] = useState(1);
-  if (isLoading) return <div className="wrap sec"><div className="skel" style={{ height: 420 }} /></div>;
-  if (!p) return <div className="wrap sec empty">Product not found. <Link to="/shop" className="link">Back to shop</Link></div>;
+  useTitle(p?.name);
+  if (!p && isError) return <div className="wrap sec"><LoadError retry={refetch} /></div>;
+  if (!p && (isLoading || isFetching)) return <div className="wrap sec"><SlowNote loading /><div className="detail"><div className="main-img skel" /><div><div className="skel bar-a" /><div className="skel bar-b" /></div></div></div>;
+  if (!p) return <div className="wrap sec state"><h1>This pair is no longer available</h1><p>It may be sold out. See what is in stock now.</p><Link to="/shop" className="btn">See all shoes</Link></div>;
+  // key: a new product starts with a clean color, size and photo choice
+  return <Product key={id} p={p} data={data} />;
+}
 
+function Product({ p, data }) {
+  const [sp] = useSearchParams();
+  const wanted = sp.get("size") || "";
+  const { dispatch, setOpen } = useCart();
+  const [zoom, setZoom] = useState(false), [img, setImg] = useState(null), [color, setColor] = useState(""), [size, setSize] = useState(wanted), [qty, setQty] = useState(1), [ask, setAsk] = useState(false);
+  const sizeRef = useRef(null);
   const gallery = photos(p);
 
   // Stock can be tracked per color and size (variants), per size only, or as one total.
   const variants = p.variants || [];
   const hasVariants = variants.length > 0;
-  const colorTotal = (name) => variants.filter((v) => v.color === name).reduce((n, v) => n + v.quantity, 0);
-  const colorOut = (name) => hasVariants && colorTotal(name) <= 0;
-  const c = color || (hasVariants ? p.colors?.find((x) => !colorOut(x)) : p.colors?.[0]) || p.colors?.[0] || "";
+  const colorOut = (name) => hasVariants && variants.filter((v) => v.color === name).reduce((n, v) => n + v.quantity, 0) <= 0;
+  const hasWanted = (name) => variants.some((v) => v.color === name && String(v.size) === wanted && v.quantity > 0);
+  const c = color || (hasVariants && ((wanted && p.colors?.find(hasWanted)) || p.colors?.find((x) => !colorOut(x)))) || p.colors?.[0] || "";
 
   // Sold-out sizes stay visible but cannot be picked.
   const sizeList = hasVariants
@@ -143,53 +245,67 @@ export function ProductPage() {
     : p.sizeStock?.length
       ? p.sizeStock.map((r) => ({ size: r.size, qty: r.quantity }))
       : (p.sizes || []).map((x) => ({ size: x, qty: null }));
-  const firstAvailable = sizeList.find((x) => x.qty === null || x.qty > 0)?.size || "";
-  const s = size && sizeList.some((x) => x.size === size) ? size : firstAvailable;
+  const open = sizeList.filter((x) => x.qty === null || x.qty > 0);
+  // The shopper picks the size, so nobody orders the wrong one by accident. A single size is picked for them.
+  const s = open.find((x) => String(x.size) === String(size))?.size || (sizeList.length === 1 && open.length === 1 ? open[0].size : "");
+  const needSize = sizeList.length > 0 && !s;
 
   // Quantity limit = stock of the chosen color + size (or size, or total stock)
-  const variantQty = hasVariants ? variants.find((v) => v.color === c && (v.size || "") === (s || ""))?.quantity : undefined;
-  const max = hasVariants ? variantQty ?? 0 : sizeQty(p, s) ?? p.stockQuantity;
-  const q = Math.max(1, Math.min(qty, max));
+  const stock = hasVariants
+    ? (needSize ? (open.length ? 1 : 0) : variants.find((v) => v.color === c && (v.size || "") === (s || ""))?.quantity ?? 0)
+    : sizeQty(p, s) ?? p.stockQuantity ?? 0;
+  const max = !hasVariants && needSize && !open.length ? 0 : stock;
+  const soldOut = max < 1;
+  const q = needSize ? 1 : Math.max(1, Math.min(qty, max));
 
   // The photo follows the chosen color; clicking a thumbnail overrides it.
   const shown = img !== null ? gallery[img] : colorPhoto(p, c) || gallery[0];
 
-  const selectColor = (name) => { setColor(name); setImg(null); setSize(""); setQty(1); };
+  const selectColor = (name) => { setColor(name); setImg(null); setQty(1); };
   const pickThumb = (u, i) => {
     setImg(i);
     const match = (p.colorImages || []).find((ci) => ci.image === u);
-    if (match) { setColor(match.color); setSize(""); setQty(1); }
+    if (match && !colorOut(match.color)) { setColor(match.color); setQty(1); }
   };
-  const pickSize = (x) => { setSize(x); setQty(1); };
-
-  const add = (open) => {
+  const add = (openCart) => {
+    if (needSize) {
+      setAsk(true);
+      sizeRef.current?.scrollIntoView({ block: "center" });
+      sizeRef.current?.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
+      return;
+    }
     dispatch({ type: "add", item: { id: p._id, name: p.name, price: p.sellingPrice, size: s, color: c, qty: q, max, img: colorPhoto(p, c) || gallery[0] || "" } });
-    if (open) setOpen(true);
+    if (openCart) setOpen(true);
   };
-  const related = data.filter((x) => x.category === p.category && x._id !== p._id).slice(0, 4);
+
+  const url = `${location.origin}/product/${p._id}`;
+  const others = data.filter((x) => x._id !== p._id);
+  const related = [...others.filter((x) => x.category === p.category && x.gender === p.gender), ...others.filter((x) => (x.category === p.category) !== (x.gender === p.gender))].slice(0, 4);
 
   return (
-    <div className="wrap sec">
-      <p className="crumb"><Link to="/">Home</Link> / <Link to="/shop">Shop</Link> / {p.name}</p>
+    <div className="wrap sec product">
+      <nav className="crumb" aria-label="Breadcrumb"><Link to="/shop">All shoes</Link>{p.gender && <> / <Link to={`/shop?gender=${p.gender}`}>{genderLabel(p.gender)}</Link></>}</nav>
       <div className="detail">
-        <div>
-          <div className={`main-img ${shown ? "zoomable" : ""}`} onClick={() => shown && setZoom(true)}>{shown ? <img src={optimizeImg(shown, 800)} alt={p.name} /> : <span className="noimg">No photo</span>}{shown && <span className="zoom-hint">Tap to enlarge</span>}</div>
-          {gallery.length > 1 && <div className="thumbs">{gallery.map((u, i) => <button key={u} className={u === shown ? "on" : ""} onClick={() => pickThumb(u, i)}><img src={optimizeImg(u, 120)} alt="" loading="lazy" /></button>)}</div>}
+        <div className="gallery">
+          {shown
+            ? <button className="main-img" onClick={() => setZoom(true)} aria-label="Enlarge photo"><img src={optimizeImg(shown, 1100)} alt={p.name} /></button>
+            : <div className="main-img"><span className="noimg">Photo coming soon</span></div>}
+          {gallery.length > 1 && <div className="thumbs">{gallery.map((u, i) => <button key={u} aria-pressed={u === shown} aria-label={`Photo ${i + 1}`} onClick={() => pickThumb(u, i)}><img src={optimizeImg(u, 180)} alt="" loading="lazy" /></button>)}</div>}
         </div>
         <div className="info">
-          <p className="cat">{genderLabel(p.gender)} &middot; {p.category}</p>
-          <h1 className="h1">{p.name}</h1>
+          <h1>{p.name}</h1>
+          <p className="meta">{productMeta(p)}</p>
           <p className="price big">{money(p.sellingPrice)}</p>
-          {p.description && <p className="desc">{p.description}</p>}
           {p.colors?.length > 0 && (
             <>
-              <h4>Color{c ? `: ${c}` : ""}</h4>
-              <div className="chips">
+              <h2>Color: <span>{c}</span></h2>
+              <div className="colors">
                 {p.colors.map((x) => {
                   const ph = colorPhoto(p, x);
+                  const out = colorOut(x);
                   return (
-                    <button key={x} disabled={colorOut(x)} className={`chip ${x === c ? "on" : ""} ${ph ? "has-img" : ""} ${colorOut(x) ? "out" : ""}`} onClick={() => selectColor(x)}>
-                      {ph && <img className="chip-img" src={optimizeImg(ph, 60)} alt="" />}{x}
+                    <button key={x} disabled={out} aria-pressed={x === c} title={out ? `${x}, sold out` : x} className={ph ? "swatch" : "chip"} onClick={() => selectColor(x)}>
+                      {ph ? <img src={optimizeImg(ph, 160)} alt={x} /> : x}
                     </button>
                   );
                 })}
@@ -197,42 +313,49 @@ export function ProductPage() {
             </>
           )}
           {sizeList.length > 0 && (
-            <>
-              <h4>Size</h4>
-              <div className="chips">
-                {sizeList.map((x) => {
-                  const out = x.qty !== null && x.qty <= 0;
-                  return (
-                    <button key={x.size} disabled={out} className={`chip ${x.size === s ? "on" : ""} ${out ? "out" : ""}`} onClick={() => pickSize(x.size)}>
-                      {x.size}{x.qty !== null && x.qty > 0 && x.qty <= 3 && <small> &middot; {x.qty} left</small>}
-                    </button>
-                  );
-                })}
+            <div ref={sizeRef}>
+              <h2>Size{s && <>: <span>{s}</span></>}</h2>
+              <div className="size-grid">
+                {sizeList.map((x) => (
+                  <button key={x.size} disabled={x.qty !== null && x.qty <= 0} className="size" aria-pressed={x.size === s} onClick={() => { setSize(x.size); setQty(1); setAsk(false); }}>{x.size}</button>
+                ))}
               </div>
-            </>
+              {ask && needSize && <p className="warn" role="alert">Choose your size first</p>}
+            </div>
           )}
-          <h4>Quantity</h4>
-          <div className="qty lg"><button onClick={() => setQty(Math.max(1, q - 1))}>&minus;</button><span>{q}</span><button onClick={() => setQty(Math.min(max, q + 1))}>+</button></div>
-          {max > 0 && max <= 5 && <p className="stock-hint">Only {max} left{s ? " in this size" : ""}</p>}
-          <div className="row"><button className="btn gold" disabled={max < 1} onClick={() => add(true)}>Buy now</button><button className="btn ghost dark" disabled={max < 1} onClick={() => add(false)}>Add to cart</button></div>
+          {!needSize && max > 0 && max <= 3 && <p className="warn">Only {max} left{s ? " in this size" : ""}</p>}
+          <div className="buy">
+            <div className="qty lg" role="group" aria-label="Quantity"><button aria-label="One less" disabled={q <= 1} onClick={() => setQty(q - 1)}>&minus;</button><span>{q}</span><button aria-label="One more" disabled={needSize || q >= max} onClick={() => setQty(q + 1)}>+</button></div>
+            <button className="btn line-btn" disabled={soldOut} onClick={() => add(false)}>Add to cart</button>
+            <button className="btn gold" disabled={soldOut} onClick={() => add(true)}>{soldOut ? "Sold out" : "Buy now"}</button>
+          </div>
+          <a className="ask" target="_blank" rel="noopener noreferrer" href={waLink(`Hello, I have a question about ${p.name}${s ? `, size ${s}` : ""}.\n${url}`)}><Icon name="wa" />Ask about this pair on WhatsApp</a>
+          {p.description && <div className="desc"><h2>About this pair</h2><p>{p.description}</p></div>}
         </div>
       </div>
       {zoom && shown && <Lightbox images={gallery} start={Math.max(0, gallery.indexOf(shown))} alt={p.name} onClose={() => setZoom(false)} />}
-      {related.length > 0 && <><h2 className="h2" style={{ marginTop: 48 }}>You may also like</h2><div className="grid">{related.map((x) => <ProductCard key={x._id} p={x} />)}</div></>}
+      {related.length > 0 && <section className="related"><h2>You may also like</h2><div className="grid">{related.map((x) => <ProductCard key={x._id} p={x} />)}</div></section>}
     </div>
   );
 }
 
+/* ---------- Contact and 404 ---------- */
+
 export function Contact() {
+  useTitle("Contact");
   return (
-    <div className="wrap sec narrow">
-      <h1 className="h1">Contact us</h1>
-      <p className="desc">{STORE.about}</p>
-      <div className="box">
-        <h3>Order or ask a question</h3>
-        <p>Message us on WhatsApp and we will reply as soon as possible.</p>
-        <a className="btn wa" href={`https://wa.me/${STORE.whatsapp}?text=${encodeURIComponent("Hello, I have a question about your shoes.")}`} target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
+    <div className="contact">
+      <div className="wrap">
+        <h1>Talk to us on WhatsApp</h1>
+        <p>Ask about a size, a color or your order. Send a photo of the shoe you want if you have one.</p>
+        <a className="btn" href={waLink("Hello, I have a question about your shoes.")} target="_blank" rel="noopener noreferrer"><Icon name="wa" />Start a chat</a>
+        <p className="num">+{STORE.whatsapp}</p>
       </div>
     </div>
   );
+}
+
+export function NotFound() {
+  useTitle("Page not found");
+  return <div className="wrap sec state"><h1>This page does not exist</h1><p>The link may be old or mistyped.</p><Link to="/shop" className="btn">See all shoes</Link></div>;
 }

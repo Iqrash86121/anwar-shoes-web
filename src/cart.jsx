@@ -9,7 +9,7 @@ function reducer(state, a) {
     case "add": {
       const k = lineKey(a.item);
       const found = state.find((i) => lineKey(i) === k);
-      if (found) return state.map((i) => (lineKey(i) === k ? { ...i, qty: Math.min(i.qty + a.item.qty, i.max) } : i));
+      if (found) return state.map((i) => (lineKey(i) === k ? { ...i, max: a.item.max, qty: Math.min(i.qty + a.item.qty, a.item.max) } : i));
       return [...state, a.item];
     }
     case "qty":
@@ -25,7 +25,7 @@ export function CartProvider({ children }) {
     try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; }
   });
   const [open, setOpen] = useState(false);
-  useEffect(() => { localStorage.setItem(KEY, JSON.stringify(items)); }, [items]);
+  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch { /* storage off */ } }, [items]);
   const value = useMemo(() => ({
     items, dispatch, lineKey, open, setOpen,
     count: items.reduce((s, i) => s + i.qty, 0),

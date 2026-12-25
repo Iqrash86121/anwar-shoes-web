@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import App from "./App";
 import { CartProvider } from "./cart";
+import "@fontsource-variable/archivo/wdth.css";
 import "./index.css";
 
 const queryClient = new QueryClient({
@@ -19,14 +20,14 @@ const queryClient = new QueryClient({
 class ErrorBoundary extends React.Component {
   state = { error: null };
   static getDerivedStateFromError(error) { return { error }; }
+  componentDidCatch(error, info) { console.error(error, info); }
   render() {
     if (!this.state.error) return this.props.children;
     return (
-      <div style={{ padding: 24, fontFamily: "sans-serif" }}>
-        <h2>Something went wrong</h2>
-        <p style={{ color: "#b00" }}>{String(this.state.error?.message)}</p>
-        <pre style={{ whiteSpace: "pre-wrap", fontSize: 12 }}>{String(this.state.error?.stack).slice(0, 1200)}</pre>
-        <button onClick={() => location.reload()}>Reload page</button>
+      <div className="crash">
+        <h1>This page stopped working</h1>
+        <p>Reload to continue. Your cart is saved.</p>
+        <button className="btn" onClick={() => location.reload()}>Reload page</button>
       </div>
     );
   }
