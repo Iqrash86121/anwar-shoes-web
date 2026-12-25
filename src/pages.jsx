@@ -30,7 +30,7 @@ function Hero({ data }) {
       <div className="hero-media">
         {p ? (
           <>
-            <img key={p._id} src={optimizeImg(photos(p)[0], 1200)} alt={p.name} fetchpriority="high" />
+            <img key={p._id} src={optimizeImg(photos(p)[0], 700)} srcSet={`${optimizeImg(photos(p)[0], 700)} 700w, ${optimizeImg(photos(p)[0], 1200)} 1200w`} sizes="(max-width: 700px) 230px, 50vw" alt={p.name} fetchpriority="high" />
             <Link to={`/product/${p._id}`} className="hero-tag"><b>{p.name}</b><span>{money(p.sellingPrice)}</span></Link>
           </>
         ) : <img className="hero-mark" src={STORE.mark} alt="" />}
@@ -41,24 +41,26 @@ function Hero({ data }) {
 
 // Shoppers know their size before they know the style, so size comes first.
 function SizeFinder({ data }) {
-  const groups = GENDERS.filter((g) => data.some((p) => p.gender === g && sizesInStock(p).length));
+  // "All" keeps this section working when products have no gender set.
+  const byGender = GENDERS.filter((g) => data.some((p) => p.gender === g && sizesInStock(p).length));
+  const groups = byGender.length ? byGender : data.some((p) => sizesInStock(p).length) ? ["All"] : [];
   const [pick, setPick] = useState("");
   const g = groups.includes(pick) ? pick : groups[0];
   if (!g) return null;
-  const list = data.filter((p) => p.gender === g);
+  const list = g === "All" ? data : data.filter((p) => p.gender === g);
   return (
     <section className="sizes">
       <div className="wrap">
         <div className="sizes-head">
           <h2>What is your size?</h2>
-          <div className="tabs" role="group" aria-label="Who is it for">
+          {groups.length > 1 && <div className="tabs" role="group" aria-label="Who is it for">
             {groups.map((x) => <button key={x} aria-pressed={x === g} onClick={() => setPick(x)}>{genderLabel(x)}</button>)}
-          </div>
+          </div>}
         </div>
         <div className="ruler">
           {allSizes(list).map((s) => {
             const n = list.filter((p) => sizesInStock(p).includes(s)).length;
-            return <Link key={s} to={`/shop?gender=${g}&size=${encodeURIComponent(s)}`}><b>{s}</b><span>{n} {n === 1 ? "style" : "styles"}</span></Link>;
+            return <Link key={s} to={`/shop?${g === "All" ? "" : `gender=${g}&`}size=${encodeURIComponent(s)}`}><b>{s.split(" (")[0]}{s.includes(" (") && <small> ({s.split(" (")[1]}</small>}</b><span>{n} {n === 1 ? "style" : "styles"}</span></Link>;
           })}
         </div>
       </div>
@@ -88,7 +90,7 @@ export function Home() {
               const im = photos(items.find((p) => photos(p)[0]))[0];
               return (
                 <Link key={g} to={`/shop?gender=${g}`} className="tile">
-                  <div>{im && <img src={optimizeImg(im, 800)} alt="" loading="lazy" />}</div>
+                  <div>{im && <img src={optimizeImg(im, 500)} srcSet={`${optimizeImg(im, 500)} 500w, ${optimizeImg(im, 800)} 800w`} sizes="(max-width: 700px) 160px, 50vw" alt="" loading="lazy" />}</div>
                   <b>{genderLabel(g)}</b><span>{items.length} {items.length === 1 ? "style" : "styles"}</span>
                 </Link>
               );
@@ -240,7 +242,8 @@ function Product({ p, data }) {
   const c = color || (hasVariants && ((wanted && p.colors?.find(hasWanted)) || p.colors?.find((x) => !colorOut(x)))) || p.colors?.[0] || "";
 
   // Sold-out sizes stay visible but cannot be picked.
-  const sizeList = hasVariants
+  const sizedVariants = variants.some((v) => v.size);
+  const sizeList = sizedVariants
     ? variants.filter((v) => v.color === c && v.size).map((v) => ({ size: v.size, qty: v.quantity }))
     : p.sizeStock?.length
       ? p.sizeStock.map((r) => ({ size: r.size, qty: r.quantity }))
@@ -252,7 +255,7 @@ function Product({ p, data }) {
 
   // Quantity limit = stock of the chosen color + size (or size, or total stock)
   const stock = hasVariants
-    ? (needSize ? (open.length ? 1 : 0) : variants.find((v) => v.color === c && (v.size || "") === (s || ""))?.quantity ?? 0)
+    ? (needSize ? (open.length ? 1 : 0) : variants.find((v) => v.color === c && (!sizedVariants || (v.size || "") === (s || "")))?.quantity ?? 0)
     : sizeQty(p, s) ?? p.stockQuantity ?? 0;
   const max = !hasVariants && needSize && !open.length ? 0 : stock;
   const soldOut = max < 1;
@@ -323,7 +326,7 @@ function Product({ p, data }) {
               {ask && needSize && <p className="warn" role="alert">Choose your size first</p>}
             </div>
           )}
-          {!needSize && max > 0 && max <= 3 && <p className="warn">Only {max} left{s ? " in this size" : ""}</p>}
+          {!needSize && max > 0 && max <= 3 && <p className="warn">Only {max} left{s && open.some((x) => x.size === s && x.qty !== null) ? " in this size" : ""}</p>}
           <div className="buy">
             <div className="qty lg" role="group" aria-label="Quantity"><button aria-label="One less" disabled={q <= 1} onClick={() => setQty(q - 1)}>&minus;</button><span>{q}</span><button aria-label="One more" disabled={needSize || q >= max} onClick={() => setQty(q + 1)}>+</button></div>
             <button className="btn line-btn" disabled={soldOut} onClick={() => add(false)}>Add to cart</button>

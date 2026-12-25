@@ -58,7 +58,8 @@ const bySize = (a, b) => String(a).localeCompare(String(b), "en", { numeric: tru
 
 // Sizes that can be bought right now, smallest first.
 export const sizesInStock = (p) => {
-  const list = p?.variants?.length
+  // Stock saved per color only: fall back to the sizes listed on the product.
+  const list = p?.variants?.some((v) => v.size)
     ? p.variants.filter((v) => v.quantity > 0).map((v) => v.size)
     : p?.sizeStock?.length
       ? p.sizeStock.filter((r) => r.quantity > 0).map((r) => r.size)

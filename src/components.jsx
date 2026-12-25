@@ -15,13 +15,17 @@ export const Icon = ({ name, size = 20 }) => (
 
 export const productMeta = (p) => [p.gender && genderLabel(p.gender), p.category].filter(Boolean).join(", ");
 
+// Phones have no hover, so they never download the second photo.
+const canHover = window.matchMedia("(hover: hover)").matches;
+
 const sizeText = (list) => (list.length > 5 ? `Sizes ${list[0]} to ${list[list.length - 1]}` : `Size${list.length > 1 ? "s" : ""} ${list.join(", ")}`);
 
 export const ProductCard = memo(function ProductCard({ p, size }) {
-  const [first, second] = photos(p);
+  const [first, other] = photos(p);
+  const second = canHover ? other : undefined;
   const sizes = sizesInStock(p);
   const colors = p.colors?.length || 0;
-  const src = (u) => ({ src: optimizeImg(u, 500), srcSet: `${optimizeImg(u, 360)} 360w, ${optimizeImg(u, 700)} 700w`, sizes: "(max-width: 700px) 50vw, 300px" });
+  const src = (u) => ({ src: optimizeImg(u, 500), srcSet: `${optimizeImg(u, 360)} 360w, ${optimizeImg(u, 500)} 500w`, sizes: "(max-width: 700px) 50vw, 300px" });
   return (
     <Link to={`/product/${p._id}${size ? `?size=${encodeURIComponent(size)}` : ""}`} className="card">
       <div className={`card-img ${second ? "two" : ""}`}>

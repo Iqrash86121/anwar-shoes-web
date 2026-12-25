@@ -87,6 +87,7 @@ h2 { font-size: clamp(1.4rem, 2.8vw, 2.1rem); }
 /* tick marks, as on a foot-measuring scale */
 .ruler a::before { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 12px; background: repeating-linear-gradient(90deg, #8a8d90 0 1px, transparent 1px 20%); }
 .ruler b { font-size: clamp(1.7rem, 3.2vw, 2.7rem); }
+.ruler b { white-space: nowrap; } .ruler small { font-size: .5em; font-weight: 600; font-stretch: 100%; letter-spacing: 0; }
 .ruler span { color: #c9c8c4; font-size: .9rem; }
 .ruler a:hover b { color: var(--gold); }
 
@@ -157,7 +158,7 @@ button.main-img { cursor: zoom-in; }
 .info h2 { font-size: 1rem; font-stretch: 100%; font-weight: 700; letter-spacing: 0; margin: 26px 0 10px; }
 .info h2 span { font-weight: 450; }
 .price.big { font-size: 1.55rem; margin-top: 12px; }
-.size-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px; }
+.size-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 8px; }
 .size-grid .size { min-height: 52px; }
 .size:disabled, .chip:disabled { color: #8b8a86; background: linear-gradient(to top right, transparent calc(50% - 1px), var(--line) 50%, transparent calc(50% + 1px)); }
 .warn { color: var(--red); font-weight: 600; margin-top: 12px; }
